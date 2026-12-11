@@ -260,29 +260,54 @@ environment until you explicitly promote it:
 **Workflow — change the frontend and deploy to DEV only:**
 
 ```bash
-# 1. edit the code, rebuild with a NEW image tag (so ArgoCD sees a diff)
-docker build -t order-frontend:1.0.1 frontend/
-
-# 2. bump the dev overlay's image tag to match
-#    deploy/frontend/overlays/dev/kustomization.yaml  ->  image: order-frontend:1.0.1
-
-# 3. push to main -> ArgoCD auto-deploys ONLY dev (int/prod watch other branches)
+# 1. edit the code and push. CI (GitHub Actions) builds the image, pushes it to GHCR,
+#    and auto-bumps the DEV overlay tag — no manual build needed.
 git add -A && git commit -m "frontend: add feature X"
 git push origin main
 
-# 4. verify on dev: http://localhost:8080
+# 2. ArgoCD sees the DEV overlay tag change and auto-deploys ONLY dev.
+# 3. verify on dev: http://localhost:8080
 ```
 
-int and prod stay untouched. **Promote when ready** by merging the branch forward:
+int and prod stay untouched. **Promote when ready** by merging the branch forward and
+bumping that environment's tag to the same image SHA:
 
 ```bash
-git checkout release && git merge main    && git push origin release   # deploy to int
-git checkout prod    && git merge release && git push origin prod      # deploy to prod
+# promote to int
+git checkout release && git merge main && git push origin release
+scripts/bump-image-tags.sh int <git-sha>
+git add -A && git commit -m "promote <git-sha> to int" && git push origin release
+
+# promote to prod
+git checkout prod && git merge release && git push origin prod
+scripts/bump-image-tags.sh prod <git-sha>
+git add -A && git commit -m "promote <git-sha> to prod" && git push origin prod
 ```
 
-> **Why a new image tag?** ArgoCD only redeploys when the *manifest* changes. A code
-> change alone (same tag) has no manifest diff, so nothing redeploys. Bump the tag
-> (ideally to the git SHA, via CI) so each change is a distinct, trackable version.
+> **Why bump the tag?** ArgoCD only redeploys when the *manifest* changes. CI tags each
+> build with the git SHA, so every change is a distinct, immutable, trackable version.
+
+---
+
+## CI/CD (GitHub Actions)
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push to `main`:
+
+1. Builds `order-service` and `order-frontend`.
+2. Pushes them to **GHCR**: `ghcr.io/xxdhuehue/<image>:<git-sha>` + `:latest`.
+3. Bumps the DEV overlay tags via [`scripts/bump-image-tags.sh`](scripts/bump-image-tags.sh).
+4. Commits the bump back to `main` → ArgoCD auto-deploys to DEV.
+
+**One-time setup — make the images pullable.** GHCR packages are private by default, so
+the cluster can't pull them. Make each package public:
+
+- GitHub → your profile → **Packages** → `order-service` → **Package settings** →
+  **Danger Zone** → **Change visibility → Public**. Repeat for `order-frontend`.
+
+(For private images instead, add a registry `imagePullSecret` to each namespace.)
+
+**Pull policy note:** CI sets `imagePullPolicy: Always` in the DEV overlay. For INT/PROD
+promotion, run `scripts/bump-image-tags.sh <env> <sha>` after merging, which does the same.
 
 ---
 
