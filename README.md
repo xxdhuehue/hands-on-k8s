@@ -246,6 +246,46 @@ After a sync, any change you push to `main` is rolled out automatically
 
 ---
 
+## Environment promotion (dev → int → prod)
+
+Each environment watches a **different git branch**, so pushing code affects only that
+environment until you explicitly promote it:
+
+| Environment | Branch | ArgoCD `targetRevision` |
+|-------------|--------|-------------------------|
+| dev | `main` | `main` |
+| int | `release` | `release` |
+| prod | `prod` | `prod` |
+
+**Workflow — change the frontend and deploy to DEV only:**
+
+```bash
+# 1. edit the code, rebuild with a NEW image tag (so ArgoCD sees a diff)
+docker build -t order-frontend:1.0.1 frontend/
+
+# 2. bump the dev overlay's image tag to match
+#    deploy/frontend/overlays/dev/kustomization.yaml  ->  image: order-frontend:1.0.1
+
+# 3. push to main -> ArgoCD auto-deploys ONLY dev (int/prod watch other branches)
+git add -A && git commit -m "frontend: add feature X"
+git push origin main
+
+# 4. verify on dev: http://localhost:8080
+```
+
+int and prod stay untouched. **Promote when ready** by merging the branch forward:
+
+```bash
+git checkout release && git merge main    && git push origin release   # deploy to int
+git checkout prod    && git merge release && git push origin prod      # deploy to prod
+```
+
+> **Why a new image tag?** ArgoCD only redeploys when the *manifest* changes. A code
+> change alone (same tag) has no manifest diff, so nothing redeploys. Bump the tag
+> (ideally to the git SHA, via CI) so each change is a distinct, trackable version.
+
+---
+
 ## Per-environment differences
 
 | | dev | int | prod |
