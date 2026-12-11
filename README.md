@@ -37,6 +37,7 @@ frontend/                  React (Vite) order-frontend + nginx Dockerfile
 deploy/                    Kustomize backend: base + overlays/{dev,int,prod}
 deploy/frontend/           Kustomize frontend: base + overlays/{dev,int,prod}
 infra/kafka/               In-cluster KRaft Kafka (single node) for DEV/INT
+infra/postgres/            In-cluster PostgreSQL (persistent order store) for DEV/INT
 argocd/                    ArgoCD app-of-apps + per-environment Applications
 docs/                      Architecture notes
 examples/00-basic/         The original minimal demo (Pod/Deployment/Service/...)
@@ -49,6 +50,7 @@ examples/00-basic/         The original minimal demo (Pod/Deployment/Service/...
 | Backend | Java 21, Spring Boot 3.4 (REST + Spring Kafka) |
 | Frontend | React 18 (Vite), served by nginx, reverse-proxies `/api` to the backend |
 | Messaging | Apache Kafka (Spring Kafka), topic `orders` |
+| Database | PostgreSQL 17 (Spring Data JPA + Flyway migrations); in-cluster for DEV/INT, managed for PROD |
 | Image build | Multi-stage Dockerfiles (Maven/Node → JRE/nginx, non-root) |
 | Manifests | Kustomize (base + per-env overlays) |
 | Delivery | ArgoCD (app-of-apps GitOps) |
@@ -91,12 +93,13 @@ docker build -t order-frontend:1.0.0 frontend/
 
 Because k3s uses the Docker runtime, the images are now available to the cluster.
 
-### 2. Create the namespace and deploy Kafka (DEV)
+### 2. Create the namespace and deploy the backing services (DEV)
 
 ```bash
 kubectl create namespace dev
-kubectl apply -k infra/kafka/overlays/dev
-kubectl -n dev get pods -w        # wait until kafka-0 is Running and the topic Job is Complete
+kubectl apply -k infra/kafka/overlays/dev      # Kafka (topic provisioning Job)
+kubectl apply -k infra/postgres/overlays/dev   # PostgreSQL (persistent order store)
+kubectl -n dev get pods -w        # wait until kafka-0 and postgres-0 are Running
 ```
 
 ### 3. Deploy the applications (DEV)
