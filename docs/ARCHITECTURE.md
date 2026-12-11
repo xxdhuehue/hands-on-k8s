@@ -28,6 +28,28 @@ increments the `orders.consumed.total` metric.
 > to a database. Keeping it stateless/in-memory keeps the demo self-contained and lets us
 > demonstrate HPA without a stateful backing store.
 
+## Frontend: `order-frontend` & pod-to-pod connectivity
+
+React 18 (Vite) SPA, built to static assets and served by **nginx**.
+
+```
+browser ──▶ order-frontend pod (nginx) ──proxy_pass /api──▶ order-service Service
+                                                            (ClusterIP, CoreDNS)
+                                                            │
+                                                            ▼
+                                                     order-service pod(s)
+```
+
+- The browser only ever talks to the **frontend pod**; the React app uses same-origin
+  `/api/...` paths.
+- The nginx `location /api/` block does `proxy_pass http://order-service:8080` — this is
+  the pod-to-pod hop. `order-service` is a **Service DNS name** resolved by CoreDNS to a
+  stable ClusterIP, which load-balances across the backend replicas. Pods never use
+  ephemeral pod IPs directly.
+- The nginx config is delivered as a **ConfigMap** (`order-frontend-config`), so the
+  backend address can be changed per environment without rebuilding the image.
+- Probes hit `/healthz` (a lightweight nginx endpoint) rather than the SPA.
+
 ## Configuration model
 
 - **Non-secret config** → ConfigMap `order-service-config` (injected via `envFrom`):

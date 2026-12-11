@@ -1,8 +1,9 @@
 # handsonK8S — Enterprise-grade GitOps demo
 
 A near-production Kubernetes setup on **Colima**, featuring a Spring Boot microservice
-(`order-service`) with REST APIs and Kafka integration, managed with **ArgoCD (GitOps)**
-across three independent environments: **DEV / INT / PROD**.
+(`order-service`) with REST APIs and Kafka integration plus a React frontend
+(`order-frontend`), managed with **ArgoCD (GitOps)** across three independent
+environments: **DEV / INT / PROD**.
 
 > For a deeper design discussion, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 > The original "basic infra" demo was preserved under [`examples/00-basic/`](examples/00-basic/).
@@ -32,7 +33,9 @@ across three independent environments: **DEV / INT / PROD**.
 
 ```
 app/                       Spring Boot order-service (REST + Kafka) + Dockerfile
-deploy/                    Kustomize: base + overlays/{dev,int,prod}
+frontend/                  React (Vite) order-frontend + nginx Dockerfile
+deploy/                    Kustomize backend: base + overlays/{dev,int,prod}
+deploy/frontend/           Kustomize frontend: base + overlays/{dev,int,prod}
 infra/kafka/               In-cluster KRaft Kafka (single node) for DEV/INT
 argocd/                    ArgoCD app-of-apps + per-environment Applications
 docs/                      Architecture notes
@@ -43,9 +46,10 @@ examples/00-basic/         The original minimal demo (Pod/Deployment/Service/...
 
 | Concern | Choice |
 |---------|--------|
-| Language / framework | Java 21, Spring Boot 3.4 |
+| Backend | Java 21, Spring Boot 3.4 (REST + Spring Kafka) |
+| Frontend | React 18 (Vite), served by nginx, reverse-proxies `/api` to the backend |
 | Messaging | Apache Kafka (Spring Kafka), topic `orders` |
-| Image build | Multi-stage Dockerfile (Maven → eclipse-temurin JRE, non-root) |
+| Image build | Multi-stage Dockerfiles (Maven/Node → JRE/nginx, non-root) |
 | Manifests | Kustomize (base + per-env overlays) |
 | Delivery | ArgoCD (app-of-apps GitOps) |
 | Env isolation | Namespaces `dev`, `int`, `prod` |
@@ -78,13 +82,14 @@ colima start --kubernetes          # if not already running
 kubectl config use-context colima
 ```
 
-### 1. Build the image
+### 1. Build the images
 
 ```bash
 docker build -t order-service:1.0.0 app/
+docker build -t order-frontend:1.0.0 frontend/
 ```
 
-Because k3s uses the Docker runtime, the image is now available to the cluster.
+Because k3s uses the Docker runtime, the images are now available to the cluster.
 
 ### 2. Create the namespace and deploy Kafka (DEV)
 
@@ -94,10 +99,11 @@ kubectl apply -k infra/kafka/overlays/dev
 kubectl -n dev get pods -w        # wait until kafka-0 is Running and the topic Job is Complete
 ```
 
-### 3. Deploy the application (DEV)
+### 3. Deploy the applications (DEV)
 
 ```bash
-kubectl apply -k deploy/overlays/dev
+kubectl apply -k deploy/overlays/dev           # backend (order-service)
+kubectl apply -k deploy/frontend/overlays/dev  # frontend (order-frontend)
 kubectl -n dev get pods,svc,hpa,ingress
 ```
 
@@ -121,6 +127,39 @@ curl http://localhost:8080/api/orders
 `POST /api/orders` publishes an event to Kafka topic `orders`; the in-process
 consumer reads it back and marks the order `PROCESSED` (watch the pod logs and the
 `orders.consumed.total` Prometheus metric).
+
+### 5. Demonstrate pod-to-pod connectivity
+
+The frontend is a static React SPA served by an **nginx pod**. It never dials a backend
+pod IP directly — its nginx config reverse-proxies `/api/*` to the backend **Service**:
+
+```
+browser ──▶ order-frontend pod (nginx)
+                 │  proxy_pass http://order-service:8080   ← Service DNS (ClusterIP)
+                 ▼
+           order-service pod(s) ──▶ Kafka
+```
+
+```bash
+kubectl -n dev port-forward svc/order-frontend 8080:80
+
+# 1. nginx serves the React app
+curl -s http://localhost:8080/ | head
+
+# 2. same-origin /api/... is proxied by the frontend pod to the backend pod
+curl -s http://localhost:8080/api/info
+curl -s -X POST http://localhost:8080/api/orders \
+     -H 'Content-Type: application/json' \
+     -d '{"customerId":"c-1001","product":"Laptop","amount":1299.99}'
+curl -s http://localhost:8080/api/orders
+
+# 3. Inspect the wiring: Service -> Endpoints (which pod IPs back each Service)
+kubectl -n dev get svc,endpoints
+```
+
+Key idea: pods talk to each other through **Services** (stable DNS + ClusterIP), never
+through ephemeral pod IPs. `order-service:8080` resolves via CoreDNS to the backend
+Service, which load-balances across the backend replicas.
 
 ---
 
@@ -196,6 +235,9 @@ ArgoCD then creates and syncs every child Application in `argocd/apps/`:
 | `order-service-dev` | `deploy/overlays/dev` | `dev` |
 | `order-service-int` | `deploy/overlays/int` | `int` |
 | `order-service-prod` | `deploy/overlays/prod` | `prod` |
+| `order-frontend-dev` | `deploy/frontend/overlays/dev` | `dev` |
+| `order-frontend-int` | `deploy/frontend/overlays/int` | `int` |
+| `order-frontend-prod` | `deploy/frontend/overlays/prod` | `prod` |
 | `kafka-dev` | `infra/kafka/overlays/dev` | `dev` |
 | `kafka-int` | `infra/kafka/overlays/int` | `int` |
 
@@ -213,7 +255,8 @@ After a sync, any change you push to `main` is rolled out automatically
 | HPA min / max | 1 / 5 | 2 / 8 | 3 / 20 |
 | Kafka | in-cluster (single node) | in-cluster (single node) | managed (external) |
 | PDB | minAvailable 1 | minAvailable 1 | minAvailable 2 |
-| Ingress host | order-service.dev.local | order-service.int.local | order-service.example.com |
+| Ingress host (backend) | order-service.dev.local | order-service.int.local | order-service.example.com |
+| Ingress host (frontend) | order-app.dev.local | order-app.int.local | order-app.example.com |
 
 ---
 
