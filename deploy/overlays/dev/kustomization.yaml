@@ -1,0 +1,86 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: dev
+
+resources:
+  - ../../base
+  - namespace.yaml
+
+# DEV uses the image built locally on Colima (k3s runs with --docker).
+# imagePullPolicy is forced to Never so a missing build fails fast instead of pulling.
+patches:
+  - target:
+      kind: Deployment
+      name: order-service
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: order-service
+      spec:
+        replicas: 1
+        template:
+          spec:
+            containers:
+              - name: order-service
+                image: order-service:1.0.0
+                imagePullPolicy: Never
+                resources:
+                  requests:
+                    cpu: 100m
+                    memory: 256Mi
+                  limits:
+                    cpu: 300m
+                    memory: 512Mi
+  - target:
+      kind: ConfigMap
+      name: order-service-config
+    patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: order-service-config
+      data:
+        APP_MESSAGE: "Hello from order-service (DEV)"
+  - target:
+      kind: Secret
+      name: order-service-secret
+    patch: |-
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: order-service-secret
+      stringData:
+        kafka-bootstrap-servers: "kafka.dev.svc.cluster.local:9092"
+  - target:
+      kind: Ingress
+      name: order-service
+    patch: |-
+      apiVersion: networking.k8s.io/v1
+      kind: Ingress
+      metadata:
+        name: order-service
+      spec:
+        rules:
+          - host: order-service.dev.local
+            http:
+              paths:
+                - path: /
+                  pathType: Prefix
+                  backend:
+                    service:
+                      name: order-service
+                      port:
+                        number: 8080
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: order-service
+    patch: |-
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: order-service
+      spec:
+        minReplicas: 1
+        maxReplicas: 5

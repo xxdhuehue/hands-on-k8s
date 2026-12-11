@@ -1,0 +1,30 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kafka-topic-provisioner
+  labels:
+    app: kafka
+spec:
+  template:
+    metadata:
+      labels:
+        app: kafka
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: provisioner
+          image: apache/kafka:3.9.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -e
+              echo "Waiting for Kafka broker to be ready..."
+              until /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server kafka:9092 >/dev/null 2>&1; do
+                echo "  not ready yet, retrying in 5s"; sleep 5
+              done
+              echo "Creating topics (idempotent)..."
+              /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists \
+                --topic orders --partitions 3 --replication-factor 1
+              echo "Current topics:"
+              /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list

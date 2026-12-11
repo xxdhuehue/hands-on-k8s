@@ -1,0 +1,6 @@
+# Keep the context test from touching a real broker.
+spring:
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      auto-startup: false

@@ -1,0 +1,109 @@
+# Architecture & design notes
+
+## Goals
+
+- Demonstrate an **enterprise-shaped** microservice delivery flow, not just "a pod".
+- Keep the demo **runnable on a single Colima (k3s) laptop** while using production
+  patterns that translate 1:1 to a real cluster.
+
+## Application: `order-service`
+
+Spring Boot 3.4 / Java 21, stateless by design (so HPA can scale it horizontally).
+
+| Endpoint | Method | Behavior |
+|----------|--------|----------|
+| `/api/info` | GET | Returns service name + environment-specific message (from ConfigMap) |
+| `/api/orders` | POST | Validates input, stores an order (`PENDING`), publishes to Kafka topic `orders` |
+| `/api/orders` | GET | Lists orders |
+| `/api/orders/{id}` | GET | Fetches one order |
+| `/actuator/health/liveness` | GET | Liveness probe |
+| `/actuator/health/readiness` | GET | Readiness probe |
+| `/actuator/prometheus` | GET | Prometheus metrics |
+
+Flow: `POST /api/orders` → `OrderService` → `OrderEventProducer` (Kafka `orders` topic)
+→ `OrderEventConsumer` (same process, for demo) marks the order `PROCESSED` and
+increments the `orders.consumed.total` metric.
+
+> The in-memory store is a deliberate simplification: a production service would persist
+> to a database. Keeping it stateless/in-memory keeps the demo self-contained and lets us
+> demonstrate HPA without a stateful backing store.
+
+## Configuration model
+
+- **Non-secret config** → ConfigMap `order-service-config` (injected via `envFrom`):
+  `KAFKA_GROUP_ID`, `APP_MESSAGE`.
+- **Sensitive config** → Secret `order-service-secret` (`kafka-bootstrap-servers`).
+  Per-environment overlays override the bootstrap address.
+- The application reads configuration exclusively through environment variables, so the
+  same image runs unchanged in DEV/INT/PROD.
+
+## Environments (Kustomize overlays)
+
+`deploy/base` holds the canonical resources; each overlay only carries the deltas.
+
+| Dimension | Mechanism |
+|-----------|-----------|
+| Namespace | `namespace:` in overlay `kustomization.yaml` + `namespace.yaml` |
+| Replicas / resources / imagePullPolicy | strategic-merge patches on the Deployment |
+| Env-specific ConfigMap values | patch on ConfigMap `data` |
+| Kafka bootstrap address | patch on Secret `stringData` |
+| Ingress host | patch on Ingress `rules` |
+| HPA bounds | patch on `HorizontalPodAutoscaler` |
+| Image registry/tag (prod) | Kustomize `images:` transformer |
+
+## Kafka
+
+- **DEV / INT**: single-node **KRaft** Kafka (no ZooKeeper), deployed as a StatefulSet with
+  a `volumeClaimTemplates` PVC (backed by `local-path`). A one-shot Job
+  (`kafka-topic-provisioner`) creates the `orders` topic idempotently.
+  `auto.create.topics.enable=false` so topics are managed explicitly.
+- **PROD**: points at managed Kafka (Confluent Cloud / Amazon MSK) through the Secret; no
+  in-cluster broker. To connect with TLS/SASL, add to the app's Kafka configuration:
+
+  ```yaml
+  spring:
+    kafka:
+      properties:
+        security.protocol: SASL_SSL
+        sasl.mechanism: PLAIN
+        sasl.jaas.config: org.apache.kafka.common.security.plain.PlainLoginModule required \
+          username="${KAFKA_USERNAME}" password="${KAFKA_PASSWORD}";
+  ```
+
+  with `KAFKA_USERNAME` / `KAFKA_PASSWORD` supplied from the Secret.
+
+## GitOps / ArgoCD
+
+- **App-of-apps**: a single bootstrap `Application` (`argocd/bootstrap/app-of-apps.yaml`)
+  watches `argocd/apps/` and instantiates all child Applications.
+- **Per-environment Applications**: one `Application` per overlay
+  (`deploy/overlays/{dev,int,prod}`) and per Kafka overlay (`infra/kafka/overlays/{dev,int}`).
+- **Sync policy**: `automated.prune` + `selfHeal` so the cluster always converges to Git.
+- **Namespace creation**: `syncOptions: CreateNamespace=true` (namespaces are also declared
+  as resources in the app overlays).
+
+## Security posture
+
+- Container runs as non-root (UID 10001) with `readOnlyRootFilesystem` and a writable
+  `emptyDir` `/tmp`.
+- `seccompProfile: RuntimeDefault`, dropped capabilities, `allowPrivilegeEscalation: false`.
+- Pod-level `runAsNonRoot` + `fsGroup` on the Deployment securityContext.
+- HPA + PDB (minAvailable) keep the service available during scaling and voluntary disruption.
+
+## Observability
+
+- Spring Boot Actuator exposes `/actuator/prometheus` (Micrometer Prometheus registry).
+- Pod annotations (`prometheus.io/scrape`, `/actuator/prometheus`) are ready for a
+  Prometheus/ServiceMonitor scrape config.
+- HPA uses CPU/memory utilization from `metrics-server` (bundled in k3s).
+
+## What to harden before real production
+
+1. Replace placeholder `Secret` with External Secrets / SealedSecrets / Vault.
+2. Use a real DB (PostgreSQL/RDS) instead of the in-memory store, with its own migration
+   and secrets.
+3. Pin image digests (not tags), sign images, and run them through a registry + scanner.
+4. Multi-broker Kafka with `replication-factor >= 3` and TLS/SASL (or a managed Kafka).
+5. Add NetworkPolicies, ResourceQuota/LimitRange per namespace, and a Pod Security
+   Standard (e.g. `restricted`) admission policy.
+6. Wire Prometheus/Grafana + Alertmanager, and ArgoCD notifications/SSO.

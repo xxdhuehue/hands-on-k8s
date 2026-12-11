@@ -1,0 +1,78 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: int
+
+resources:
+  - ../../base
+  - namespace.yaml
+
+# INT mirrors PROD sizing but connects to its own in-cluster Kafka.
+patches:
+  - target:
+      kind: Deployment
+      name: order-service
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: order-service
+      spec:
+        replicas: 2
+        template:
+          spec:
+            containers:
+              - name: order-service
+                image: order-service:1.0.0
+                imagePullPolicy: IfNotPresent
+  - target:
+      kind: ConfigMap
+      name: order-service-config
+    patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: order-service-config
+      data:
+        APP_MESSAGE: "Hello from order-service (INT)"
+  - target:
+      kind: Secret
+      name: order-service-secret
+    patch: |-
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: order-service-secret
+      stringData:
+        kafka-bootstrap-servers: "kafka.int.svc.cluster.local:9092"
+  - target:
+      kind: Ingress
+      name: order-service
+    patch: |-
+      apiVersion: networking.k8s.io/v1
+      kind: Ingress
+      metadata:
+        name: order-service
+      spec:
+        rules:
+          - host: order-service.int.local
+            http:
+              paths:
+                - path: /
+                  pathType: Prefix
+                  backend:
+                    service:
+                      name: order-service
+                      port:
+                        number: 8080
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: order-service
+    patch: |-
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: order-service
+      spec:
+        minReplicas: 2
+        maxReplicas: 8

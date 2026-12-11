@@ -1,0 +1,100 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: prod
+
+resources:
+  - ../../base
+  - namespace.yaml
+
+# PROD pulls a versioned image from a registry (replace <org> with your registry).
+images:
+  - name: order-service
+    newName: ghcr.io/<org>/order-service
+    newTag: "1.0.0"
+
+patches:
+  - target:
+      kind: Deployment
+      name: order-service
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: order-service
+      spec:
+        replicas: 3
+        template:
+          spec:
+            containers:
+              - name: order-service
+                imagePullPolicy: Always
+                resources:
+                  requests:
+                    cpu: 200m
+                    memory: 512Mi
+                  limits:
+                    cpu: "1"
+                    memory: 1Gi
+  - target:
+      kind: ConfigMap
+      name: order-service-config
+    patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: order-service-config
+      data:
+        APP_MESSAGE: "Hello from order-service (PROD)"
+  - target:
+      kind: Secret
+      name: order-service-secret
+    patch: |-
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: order-service-secret
+      stringData:
+        # PROD points at managed Kafka (Confluent Cloud / MSK), never the in-cluster broker.
+        kafka-bootstrap-servers: "bootstrap.prod-kafka.example.com:9092"
+  - target:
+      kind: Ingress
+      name: order-service
+    patch: |-
+      apiVersion: networking.k8s.io/v1
+      kind: Ingress
+      metadata:
+        name: order-service
+      spec:
+        rules:
+          - host: order-service.example.com
+            http:
+              paths:
+                - path: /
+                  pathType: Prefix
+                  backend:
+                    service:
+                      name: order-service
+                      port:
+                        number: 8080
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: order-service
+    patch: |-
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: order-service
+      spec:
+        minReplicas: 3
+        maxReplicas: 20
+  - target:
+      kind: PodDisruptionBudget
+      name: order-service
+    patch: |-
+      apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata:
+        name: order-service
+      spec:
+        minAvailable: 2

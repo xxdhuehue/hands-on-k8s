@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: my-app-deployment
+spec:
+  replicas: 2 # 创建 2 个 Pod 副本
+  selector:
+    matchLabels:
+      app: my-app
+  template:
+    metadata:
+      labels:
+        app: my-app
+    spec:
+      containers:
+        - name: my-container
+          image: nginx:latest
+          ports:
+            - containerPort: 80
+          # 资源请求是 HPA 计算 CPU 利用率的基础，必须设置 requests.cpu
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+          # 从 ConfigMap / Secret 注入环境变量
+          env:
+            - name: APP_ENV
+              valueFrom:
+                configMapKeyRef:
+                  name: my-app-config
+                  key: APP_ENV
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: my-app-secret
+                  key: db-username
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: my-app-secret
+                  key: db-password
+          volumeMounts:
+            # ConfigMap 里的 index.html 以只读方式覆盖 nginx 默认首页
+            - name: html-config
+              mountPath: /usr/share/nginx/html/index.html
+              subPath: index.html
+              readOnly: true
+            # PVC 提供持久化存储，应用数据写到这里
+            - name: app-data
+              mountPath: /data
+      volumes:
+        - name: html-config
+          configMap:
+            name: my-app-config
+        - name: app-data
+          persistentVolumeClaim:
+            claimName: my-app-pvc

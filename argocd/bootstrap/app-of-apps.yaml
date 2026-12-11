@@ -1,0 +1,27 @@
+# App-of-Apps bootstrap. Apply this once after installing ArgoCD.
+# It tells ArgoCD to watch the `argocd/apps` directory and sync every
+# child Application defined there (order-service + kafka per environment).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: apps
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/xxdhuehue/hands-on-k8s.git
+    targetRevision: main
+    path: argocd/apps
+    directory:
+      recurse: true
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

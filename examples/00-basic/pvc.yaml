@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: my-app-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce   # 单个节点读写
+  resources:
+    requests:
+      storage: 1Gi
+  # 指定 storageClassName 后会由集群的 StorageClass 动态创建 PV。
+  # Colima（k3s）自带默认存储类 "local-path"；裸集群需自行提供 PV 或 StorageClass。
+  # storageClassName: local-path

@@ -1,0 +1,18 @@
+apiVersion: autoscaling/v2   # Kubernetes >= 1.23；老集群可改用 autoscaling/v2beta2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: my-app-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: my-app-deployment   # 必须是 Deployment/StatefulSet 等可伸缩对象
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 50   # 平均 CPU 利用率超过 50% 时扩容

@@ -1,0 +1,248 @@
+# handsonK8S — Enterprise-grade GitOps demo
+
+A near-production Kubernetes setup on **Colima**, featuring a Spring Boot microservice
+(`order-service`) with REST APIs and Kafka integration, managed with **ArgoCD (GitOps)**
+across three independent environments: **DEV / INT / PROD**.
+
+> For a deeper design discussion, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+> The original "basic infra" demo was preserved under [`examples/00-basic/`](examples/00-basic/).
+
+## Architecture
+
+```
+                         ┌─────────────────────────────────────────────┐
+                         │                 Git repo                    │
+                         │  app/ + deploy/ + infra/ + argocd/          │
+                         └───────────────────┬─────────────────────────┘
+                                             │ pull (GitOps)
+                                    ┌────────▼────────┐
+                                    │     ArgoCD      │  app-of-apps
+                                    └────────┬────────┘
+                        ┌────────────────────┼────────────────────┐
+                        ▼                    ▼                    ▼
+                  ┌──────────┐        ┌──────────┐        ┌──────────────┐
+                  │ ns: dev  │        │ ns: int  │        │  ns: prod    │
+                  │ order-svc│        │ order-svc│        │  order-svc   │
+                  │ kafka    │        │ kafka    │        │  (managed    │
+                  └──────────┘        └──────────┘        │   Kafka)     │
+                                                          └──────────────┘
+```
+
+## Repository layout
+
+```
+app/                       Spring Boot order-service (REST + Kafka) + Dockerfile
+deploy/                    Kustomize: base + overlays/{dev,int,prod}
+infra/kafka/               In-cluster KRaft Kafka (single node) for DEV/INT
+argocd/                    ArgoCD app-of-apps + per-environment Applications
+docs/                      Architecture notes
+examples/00-basic/         The original minimal demo (Pod/Deployment/Service/...)
+```
+
+## Stack summary
+
+| Concern | Choice |
+|---------|--------|
+| Language / framework | Java 21, Spring Boot 3.4 |
+| Messaging | Apache Kafka (Spring Kafka), topic `orders` |
+| Image build | Multi-stage Dockerfile (Maven → eclipse-temurin JRE, non-root) |
+| Manifests | Kustomize (base + per-env overlays) |
+| Delivery | ArgoCD (app-of-apps GitOps) |
+| Env isolation | Namespaces `dev`, `int`, `prod` |
+
+## Environment facts for Colima
+
+This repo was verified against the following local cluster:
+
+- **Colima** `0.10.x`, **k3s** `v1.35`, runtime **docker**, arch **aarch64**.
+- `metrics-server` is bundled → **HPA works out of the box**.
+- Default StorageClass is **`local-path`** → PVCs are provisioned automatically.
+- **k3s runs with `--docker`** → images built with `docker build` are immediately
+  available to pods (no `ctr` import needed).
+- **No ingress controller is installed** (Colima's k3s disables Traefik). Install
+  `ingress-nginx` (see below) for the Ingress resources to work.
+- **Default 2 GiB is tight**: Kafka + order-service fit comfortably, but running all three
+  environments *and* ArgoCD needs more. For the full GitOps setup use
+  `colima start --cpu 4 --memory 8`.
+
+---
+
+## Quickstart (local, without ArgoCD)
+
+Use this path to iterate quickly. It deploys only the **DEV** environment.
+
+### 0. Prerequisites
+
+```bash
+colima start --kubernetes          # if not already running
+kubectl config use-context colima
+```
+
+### 1. Build the image
+
+```bash
+docker build -t order-service:1.0.0 app/
+```
+
+Because k3s uses the Docker runtime, the image is now available to the cluster.
+
+### 2. Create the namespace and deploy Kafka (DEV)
+
+```bash
+kubectl create namespace dev
+kubectl apply -k infra/kafka/overlays/dev
+kubectl -n dev get pods -w        # wait until kafka-0 is Running and the topic Job is Complete
+```
+
+### 3. Deploy the application (DEV)
+
+```bash
+kubectl apply -k deploy/overlays/dev
+kubectl -n dev get pods,svc,hpa,ingress
+```
+
+### 4. Test the API
+
+```bash
+# Option A — port-forward (no ingress controller needed)
+kubectl -n dev port-forward svc/order-service 8080:8080
+
+# Option B — via Ingress (after installing ingress-nginx, see below)
+curl -H "Host: order-service.dev.local" http://localhost:30080/api/info
+
+# Then exercise the endpoints:
+curl http://localhost:8080/api/info
+curl -X POST http://localhost:8080/api/orders \
+     -H 'Content-Type: application/json' \
+     -d '{"customerId":"c-1001","product":"Laptop","amount":1299.99}'
+curl http://localhost:8080/api/orders
+```
+
+`POST /api/orders` publishes an event to Kafka topic `orders`; the in-process
+consumer reads it back and marks the order `PROCESSED` (watch the pod logs and the
+`orders.consumed.total` Prometheus metric).
+
+---
+
+## Installing an Ingress controller (Colima)
+
+Colima's k3s ships **without** Traefik, so the `Ingress` resources need an ingress
+controller. We standardize on **ingress-nginx**:
+
+```bash
+helm repo add ingress-nginx https://kubernetes.github.io/ingress-nginx
+helm repo update
+helm install ingress-nginx ingress-nginx/ingress-nginx \
+  --create-namespace --namespace ingress-nginx \
+  --set controller.service.type=NodePort \
+  --set controller.service.nodePorts.http=30080 \
+  --set controller.service.nodePorts.https=30443
+```
+
+Now `curl -H "Host: order-service.dev.local" http://localhost:30080/...` reaches the
+DEV service (add `order-service.dev.local` to `/etc/hosts` to use it without the Host header).
+
+---
+
+## GitOps with ArgoCD
+
+### 1. Push this repo to Git
+
+ArgoCD needs a reachable Git remote (a local path is not enough).
+
+```bash
+git init
+git add -A && git commit -m "enterprise k8s setup"
+git remote add origin https://github.com/<your-org>/handsonK8S.git
+git push -u origin main
+```
+
+Then replace the placeholder repo URL everywhere:
+
+```bash
+grep -rl "github.com/your-org/handsonK8S.git" argocd | \
+  xargs sed -i '' 's#github.com/your-org/handsonK8S.git#github.com/<your-org>/handsonK8S.git#g'
+```
+
+### 2. Install ArgoCD
+
+```bash
+kubectl create namespace argocd
+# Use --server-side: the applicationsets CRD is too large for client-side apply
+# (kubectl >= 1.30 fails with "metadata.annotations: Too long").
+kubectl apply --server-side -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+kubectl -n argocd get pods -w    # wait until ready
+```
+
+Expose the UI locally:
+
+```bash
+kubectl -n argocd port-forward svc/argocd-server 8081:443
+# open https://localhost:8081  (user: admin)
+kubectl -n argocd get secret argocd-initial-admin-secret \
+  -o jsonpath='{.data.password}' | base64 -d; echo
+```
+
+### 3. Bootstrap the app-of-apps
+
+```bash
+kubectl apply -f argocd/bootstrap/app-of-apps.yaml
+```
+
+ArgoCD then creates and syncs every child Application in `argocd/apps/`:
+
+| Application | Path | Namespace |
+|-------------|------|-----------|
+| `order-service-dev` | `deploy/overlays/dev` | `dev` |
+| `order-service-int` | `deploy/overlays/int` | `int` |
+| `order-service-prod` | `deploy/overlays/prod` | `prod` |
+| `kafka-dev` | `infra/kafka/overlays/dev` | `dev` |
+| `kafka-int` | `infra/kafka/overlays/int` | `int` |
+
+After a sync, any change you push to `main` is rolled out automatically
+(`automated.selfHeal` + `prune` are enabled).
+
+---
+
+## Per-environment differences
+
+| | dev | int | prod |
+|--|-----|-----|------|
+| replicas | 1 | 2 | 3 |
+| image source | local (`order-service:1.0.0`, `Never`) | local (`IfNotPresent`) | registry `ghcr.io/<org>/order-service` (`Always`) |
+| HPA min / max | 1 / 5 | 2 / 8 | 3 / 20 |
+| Kafka | in-cluster (single node) | in-cluster (single node) | managed (external) |
+| PDB | minAvailable 1 | minAvailable 1 | minAvailable 2 |
+| Ingress host | order-service.dev.local | order-service.int.local | order-service.example.com |
+
+---
+
+## Enterprise hardening notes
+
+- **Secrets**: `deploy/base/secret.yaml` is a *placeholder*. In production, never commit
+  secrets to Git — use External Secrets, SealedSecrets, or Vault, and mount them into the
+  same `order-service-secret` name.
+- **PROD Kafka**: points at managed Kafka (Confluent Cloud / MSK) via the Secret; add
+  TLS/SASL properties to the app's Kafka config when connecting (see
+  [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
+- **Image**: DEV/INT use the local image; PROD pulls a versioned, signed image from a registry.
+- **Metrics**: the app exposes `/actuator/prometheus`; scrape with Prometheus + visualize
+  in Grafana (HPA relies on the same CPU/memory metrics via metrics-server).
+
+## Verification
+
+```bash
+# Resources per environment
+kubectl -n dev  get deploy,rs,pods,svc,hpa,pdb,ingress
+kubectl -n int  get deploy,rs,pods,svc,hpa,pdb,ingress
+
+# HPA target (CPU utilization)
+kubectl -n dev get hpa order-service --watch
+
+# Kafka topic
+kubectl -n dev exec kafka-0 -- /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --describe --topic orders
+
+# Load test to trigger HPA scaling
+kubectl -n dev run load-generator --image=busybox -- /bin/sh -c \
+  'while true; do wget -q -O- http://order-service:8080/api/orders; done'
+```
