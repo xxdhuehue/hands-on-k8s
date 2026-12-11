@@ -17,12 +17,17 @@ data:
         root   /usr/share/nginx/html;
         index  index.html;
 
+        # Resolve upstream names at request time via the cluster DNS (k3s: 10.43.0.10),
+        # so nginx doesn't crash at startup when the backend Service isn't up yet.
+        resolver 10.43.0.10 valid=30s ipv6=off;
+
         location / {
             try_files $uri $uri/ /index.html;
         }
 
         location /api/ {
-            proxy_pass http://order-service:8080;
+            set $backend "order-service:8080";
+            proxy_pass http://$backend;
             proxy_http_version 1.1;
             proxy_set_header Host              $host;
             proxy_set_header X-Real-IP         $remote_addr;
