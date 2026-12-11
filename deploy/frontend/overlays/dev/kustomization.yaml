@@ -21,8 +21,8 @@ patches:
           spec:
             containers:
               - name: order-frontend
-                image: order-frontend:1.0.0
-                imagePullPolicy: Never
+                image: ghcr.io/xxdhuehue/order-frontend:8dc26e91d7c7674307718144becd80cbb0ca17bd
+                imagePullPolicy: Always
   - target:
       kind: Ingress
       name: order-frontend
