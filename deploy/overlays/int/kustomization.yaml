@@ -45,6 +45,7 @@ patches:
         name: order-service-secret
       stringData:
         kafka-bootstrap-servers: "kafka.int.svc.cluster.local:9092"
+        db-host: "postgres.int.svc.cluster.local"
   - target:
       kind: Ingress
       name: order-service

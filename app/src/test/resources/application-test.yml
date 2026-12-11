@@ -1,5 +1,15 @@
-# Keep the context test from touching a real broker.
+# Self-contained tests: H2 in-memory DB (Hibernate creates the schema) + no broker.
 spring:
+  datasource:
+    url: jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+  flyway:
+    enabled: false
   kafka:
     bootstrap-servers: localhost:9092
     consumer:

@@ -27,16 +27,18 @@ public class OrderService {
                 request.amount(),
                 OrderStatus.PENDING,
                 Instant.now());
-        repository.save(order);
+        // Persist first (save commits in its own transaction) and only then publish the
+        // event, so a consumer can never process an order before its row is committed.
+        repository.save(new OrderEntity(order));
         publisher.publish(order);
         return order;
     }
 
     public Optional<Order> get(String id) {
-        return repository.findById(id);
+        return repository.findById(id).map(OrderEntity::toOrder);
     }
 
     public Collection<Order> list() {
-        return repository.findAll();
+        return repository.findAll().stream().map(OrderEntity::toOrder).toList();
     }
 }

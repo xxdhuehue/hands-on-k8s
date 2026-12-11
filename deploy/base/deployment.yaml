@@ -49,6 +49,31 @@ spec:
                 secretKeyRef:
                   name: order-service-secret
                   key: kafka-bootstrap-servers
+            - name: DB_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: order-service-secret
+                  key: db-host
+            - name: DB_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: order-service-secret
+                  key: db-port
+            - name: DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: order-service-secret
+                  key: db-name
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: order-service-secret
+                  key: db-username
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: order-service-secret
+                  key: db-password
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness

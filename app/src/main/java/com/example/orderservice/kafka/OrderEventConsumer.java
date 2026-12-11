@@ -9,6 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 @Component
 public class OrderEventConsumer {
@@ -26,9 +27,13 @@ public class OrderEventConsumer {
     }
 
     @KafkaListener(topics = OrderEventProducer.ORDERS_TOPIC, groupId = "${spring.kafka.consumer.group-id}")
+    @Transactional
     public void onOrder(Order order) {
         consumedCounter.increment();
-        repository.updateStatus(order.id(), OrderStatus.PROCESSED);
+        repository.findById(order.id()).ifPresent(entity -> {
+            entity.setStatus(OrderStatus.PROCESSED);
+            repository.save(entity);
+        });
         log.info("Consumed order {} -> status {}", order.id(), OrderStatus.PROCESSED);
     }
 }

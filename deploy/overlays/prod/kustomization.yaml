@@ -57,6 +57,8 @@ patches:
       stringData:
         # PROD points at managed Kafka (Confluent Cloud / MSK), never the in-cluster broker.
         kafka-bootstrap-servers: "bootstrap.prod-kafka.example.com:9092"
+        # PROD points at managed PostgreSQL (RDS / Cloud SQL), never the in-cluster DB.
+        db-host: "postgres.prod.example.com"
   - target:
       kind: Ingress
       name: order-service
