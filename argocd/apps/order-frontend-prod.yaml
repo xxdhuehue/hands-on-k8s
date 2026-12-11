@@ -9,7 +9,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/xxdhuehue/hands-on-k8s.git
-    targetRevision: main
+    targetRevision: prod
     path: deploy/frontend/overlays/prod
   destination:
     server: https://kubernetes.default.svc
