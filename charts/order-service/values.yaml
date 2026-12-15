@@ -4,9 +4,9 @@
 replicaCount: 1
 
 image:
-  repository: order-service
-  tag: "1.0.0"
-  pullPolicy: Never
+  repository: ghcr.io/xxdhuehue/order-service
+  tag: "7589d9c345c282358b4b809b133bd0e124810ade"
+  pullPolicy: Always
 
 service:
   type: ClusterIP
