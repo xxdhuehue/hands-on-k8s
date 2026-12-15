@@ -10,7 +10,10 @@ spec:
   source:
     repoURL: https://github.com/xxdhuehue/hands-on-k8s.git
     targetRevision: release
-    path: infra/postgres/overlays/int
+    path: charts/postgres
+    helm:
+      valueFiles:
+        - values.yaml
   destination:
     server: https://kubernetes.default.svc
     namespace: int

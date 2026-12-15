@@ -1,0 +1,23 @@
+# PostgreSQL — used in DEV and INT. PROD uses a managed DB (RDS / Cloud SQL).
+
+replicaCount: 1
+
+image:
+  repository: postgres
+  tag: "17-alpine"
+
+storage:
+  size: 1Gi
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+credentials:
+  user: orders
+  password: orders-dev-password
+  database: orders

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: postgres
+description: PostgreSQL (persistent order store) for DEV/INT
+type: application
+version: 1.0.0
+appVersion: "17"

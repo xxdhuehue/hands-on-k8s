@@ -10,7 +10,10 @@ spec:
   source:
     repoURL: https://github.com/xxdhuehue/hands-on-k8s.git
     targetRevision: main
-    path: deploy/frontend/overlays/dev
+    path: charts/order-frontend
+    helm:
+      valueFiles:
+        - values.yaml
   destination:
     server: https://kubernetes.default.svc
     namespace: dev

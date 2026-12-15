@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: order-service-config
+  labels:
+    {{- include "order-service.labels" . | nindent 4 }}
+data:
+  KAFKA_GROUP_ID: {{ .Values.config.KAFKA_GROUP_ID | quote }}
+  APP_MESSAGE: {{ .Values.config.APP_MESSAGE | quote }}

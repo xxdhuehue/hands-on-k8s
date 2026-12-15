@@ -10,7 +10,11 @@ spec:
   source:
     repoURL: https://github.com/xxdhuehue/hands-on-k8s.git
     targetRevision: release
-    path: deploy/overlays/int
+    path: charts/order-service
+    helm:
+      valueFiles:
+        - values.yaml
+        - values-int.yaml
   destination:
     server: https://kubernetes.default.svc
     namespace: int

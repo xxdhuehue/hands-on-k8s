@@ -1,0 +1,30 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kafka-topic-provisioner
+  labels:
+    {{- include "kafka.labels" . | nindent 4 }}
+spec:
+  template:
+    metadata:
+      labels:
+        {{- include "kafka.selectorLabels" . | nindent 8 }}
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: provisioner
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -e
+              echo "Waiting for Kafka broker to be ready..."
+              until /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server kafka:9092 >/dev/null 2>&1; do
+                echo "  not ready yet, retrying in 5s"; sleep 5
+              done
+              echo "Creating topic {{ .Values.topic.name }} (idempotent)..."
+              /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists \
+                --topic {{ .Values.topic.name }} --partitions {{ .Values.topic.partitions }} --replication-factor {{ .Values.topic.replicationFactor }}
+              echo "Current topics:"
+              /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list

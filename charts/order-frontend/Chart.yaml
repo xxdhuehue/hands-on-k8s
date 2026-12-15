@@ -1,0 +1,6 @@
+apiVersion: v2
+name: order-frontend
+description: React (Vite) order-frontend served by nginx, reverse-proxying /api to order-service
+type: application
+version: 1.0.0
+appVersion: "1.0.0"

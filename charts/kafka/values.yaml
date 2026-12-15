@@ -1,0 +1,35 @@
+# Kafka (single-node KRaft) — used in DEV and INT. PROD uses a managed Kafka.
+# The broker's advertised listener is derived from .Release.Namespace, so no
+# per-environment values are needed.
+
+replicaCount: 1
+
+image:
+  repository: apache/kafka
+  tag: "3.9.0"
+
+storage:
+  size: 1Gi
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi
+
+topic:
+  name: orders
+  partitions: 3
+  replicationFactor: 1
+
+kraft:
+  clusterId: "MkU3OEVBNTcwNTJENDM2Qk"
+  nodeId: 1
+  processRoles: "broker,controller"
+  offsetsTopicReplicationFactor: 1
+  transactionStateLogReplicationFactor: 1
+  transactionStateLogMinIsr: 1
+  groupInitialRebalanceDelayMs: 0
+  autoCreateTopicsEnable: "false"

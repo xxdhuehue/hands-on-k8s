@@ -13,7 +13,7 @@ environments: **DEV / INT / PROD**.
 ```
                          ┌─────────────────────────────────────────────┐
                          │                 Git repo                    │
-                         │  app/ + deploy/ + infra/ + argocd/          │
+                         │  app/ + frontend/ + charts/ + argocd/      │
                          └───────────────────┬─────────────────────────┘
                                              │ pull (GitOps)
                                     ┌────────▼────────┐
@@ -34,10 +34,11 @@ environments: **DEV / INT / PROD**.
 ```
 app/                       Spring Boot order-service (REST + Kafka) + Dockerfile
 frontend/                  React (Vite) order-frontend + nginx Dockerfile
-deploy/                    Kustomize backend: base + overlays/{dev,int,prod}
-deploy/frontend/           Kustomize frontend: base + overlays/{dev,int,prod}
-infra/kafka/               In-cluster KRaft Kafka (single node) for DEV/INT
-infra/postgres/            In-cluster PostgreSQL (persistent order store) for DEV/INT
+charts/order-service/      Helm chart: backend (Deployment, Service, ConfigMap, Secret, HPA, PDB, Ingress)
+charts/order-frontend/     Helm chart: frontend (nginx + React SPA, reverse-proxies /api)
+charts/kafka/              Helm chart: in-cluster KRaft Kafka (DEV/INT)
+charts/postgres/           Helm chart: PostgreSQL (persistent order store, DEV/INT)
+deploy/ + infra/           (legacy) the previous Kustomize manifests, superseded by charts/
 argocd/                    ArgoCD app-of-apps + per-environment Applications
 docs/                      Architecture notes
 examples/00-basic/         The original minimal demo (Pod/Deployment/Service/...)
@@ -52,7 +53,7 @@ examples/00-basic/         The original minimal demo (Pod/Deployment/Service/...
 | Messaging | Apache Kafka (Spring Kafka), topic `orders` |
 | Database | PostgreSQL 17 (Spring Data JPA + Flyway migrations); in-cluster for DEV/INT, managed for PROD |
 | Image build | Multi-stage Dockerfiles (Maven/Node → JRE/nginx, non-root) |
-| Manifests | Kustomize (base + per-env overlays) |
+| Manifests | Helm charts (`charts/`) + per-environment values files |
 | Delivery | ArgoCD (app-of-apps GitOps) |
 | Env isolation | Namespaces `dev`, `int`, `prod` |
 
@@ -97,16 +98,16 @@ Because k3s uses the Docker runtime, the images are now available to the cluster
 
 ```bash
 kubectl create namespace dev
-kubectl apply -k infra/kafka/overlays/dev      # Kafka (topic provisioning Job)
-kubectl apply -k infra/postgres/overlays/dev   # PostgreSQL (persistent order store)
+helm install kafka    charts/kafka    -n dev -f charts/kafka/values.yaml
+helm install postgres charts/postgres -n dev -f charts/postgres/values.yaml
 kubectl -n dev get pods -w        # wait until kafka-0 and postgres-0 are Running
 ```
 
 ### 3. Deploy the applications (DEV)
 
 ```bash
-kubectl apply -k deploy/overlays/dev           # backend (order-service)
-kubectl apply -k deploy/frontend/overlays/dev  # frontend (order-frontend)
+helm install order-service charts/order-service   -n dev -f charts/order-service/values.yaml
+helm install order-frontend charts/order-frontend -n dev -f charts/order-frontend/values.yaml
 kubectl -n dev get pods,svc,hpa,ingress
 ```
 
@@ -233,16 +234,18 @@ kubectl apply -f argocd/bootstrap/app-of-apps.yaml
 
 ArgoCD then creates and syncs every child Application in `argocd/apps/`:
 
-| Application | Path | Namespace |
-|-------------|------|-----------|
-| `order-service-dev` | `deploy/overlays/dev` | `dev` |
-| `order-service-int` | `deploy/overlays/int` | `int` |
-| `order-service-prod` | `deploy/overlays/prod` | `prod` |
-| `order-frontend-dev` | `deploy/frontend/overlays/dev` | `dev` |
-| `order-frontend-int` | `deploy/frontend/overlays/int` | `int` |
-| `order-frontend-prod` | `deploy/frontend/overlays/prod` | `prod` |
-| `kafka-dev` | `infra/kafka/overlays/dev` | `dev` |
-| `kafka-int` | `infra/kafka/overlays/int` | `int` |
+| Application | Chart + values | Namespace |
+|-------------|----------------|-----------|
+| `order-service-dev` | `charts/order-service` · `values.yaml` | `dev` |
+| `order-service-int` | `charts/order-service` · `values-int.yaml` | `int` |
+| `order-service-prod` | `charts/order-service` · `values-prod.yaml` | `prod` |
+| `order-frontend-dev` | `charts/order-frontend` · `values.yaml` | `dev` |
+| `order-frontend-int` | `charts/order-frontend` · `values-int.yaml` | `int` |
+| `order-frontend-prod` | `charts/order-frontend` · `values-prod.yaml` | `prod` |
+| `kafka-dev` | `charts/kafka` · `values.yaml` | `dev` |
+| `kafka-int` | `charts/kafka` · `values.yaml` | `int` |
+| `postgres-dev` | `charts/postgres` · `values.yaml` | `dev` |
+| `postgres-int` | `charts/postgres` · `values.yaml` | `int` |
 
 After a sync, any change you push to `main` is rolled out automatically
 (`automated.selfHeal` + `prune` are enabled).
@@ -264,11 +267,11 @@ environment until you explicitly promote it:
 
 ```bash
 # 1. edit the code and push. CI (GitHub Actions) builds the image, pushes it to GHCR,
-#    and auto-bumps the DEV overlay tag — no manual build needed.
+#    and auto-bumps the DEV values.yaml tag — no manual build needed.
 git add -A && git commit -m "frontend: add feature X"
 git push origin main
 
-# 2. ArgoCD sees the DEV overlay tag change and auto-deploys ONLY dev.
+# 2. ArgoCD sees the DEV values.yaml tag change and auto-deploys ONLY dev.
 # 3. verify on dev: http://localhost:8080
 ```
 
@@ -298,7 +301,7 @@ git add -A && git commit -m "promote <git-sha> to prod" && git push origin prod
 
 1. Builds `order-service` and `order-frontend`.
 2. Pushes them to **GHCR**: `ghcr.io/xxdhuehue/<image>:<git-sha>` + `:latest`.
-3. Bumps the DEV overlay tags via [`scripts/bump-image-tags.sh`](scripts/bump-image-tags.sh).
+3. Bumps the DEV Helm values (`charts/*/values.yaml`) via [`scripts/bump-image-tags.sh`](scripts/bump-image-tags.sh).
 4. Commits the bump back to `main` → ArgoCD auto-deploys to DEV.
 
 **One-time setup — make the images pullable.** GHCR packages are private by default, so
@@ -309,7 +312,7 @@ the cluster can't pull them. Make each package public:
 
 (For private images instead, add a registry `imagePullSecret` to each namespace.)
 
-**Pull policy note:** CI sets `imagePullPolicy: Always` in the DEV overlay. For INT/PROD
+**Pull policy note:** CI sets `imagePullPolicy: Always` in the DEV values files. For INT/PROD
 promotion, run `scripts/bump-image-tags.sh <env> <sha>` after merging, which does the same.
 
 ---
@@ -330,7 +333,7 @@ promotion, run `scripts/bump-image-tags.sh <env> <sha>` after merging, which doe
 
 ## Enterprise hardening notes
 
-- **Secrets**: `deploy/base/secret.yaml` is a *placeholder*. In production, never commit
+- **Secrets**: `charts/*/values.yaml` holds placeholder creds. In production, never commit
   secrets to Git — use External Secrets, SealedSecrets, or Vault, and mount them into the
   same `order-service-secret` name.
 - **PROD Kafka**: points at managed Kafka (Confluent Cloud / MSK) via the Secret; add

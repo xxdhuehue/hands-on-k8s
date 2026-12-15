@@ -62,14 +62,14 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Bump DEV overlay image tags
+      - name: Bump DEV Helm values image tags
         run: bash scripts/bump-image-tags.sh dev "${{ github.sha }}"
 
       - name: Commit & push tag bump
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add deploy/overlays/dev/kustomization.yaml deploy/frontend/overlays/dev/kustomization.yaml
+          git add charts/order-service/values.yaml charts/order-frontend/values.yaml
           if git diff --cached --quiet; then
             echo "No tag change to commit"
           else

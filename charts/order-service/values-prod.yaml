@@ -1,0 +1,36 @@
+# PROD overrides (layered on top of values.yaml via: -f values.yaml -f values-prod.yaml)
+
+replicaCount: 3
+
+image:
+  repository: ghcr.io/xxdhuehue/order-service
+  tag: "1.0.0"
+  pullPolicy: Always
+
+config:
+  APP_MESSAGE: "Hello from order-service (PROD)"
+
+secret:
+  # PROD points at managed Kafka (Confluent Cloud / MSK) and managed PostgreSQL
+  # (RDS / Cloud SQL), never the in-cluster instances.
+  kafkaBootstrapServers: "bootstrap.prod-kafka.example.com:9092"
+  dbHost: "postgres.prod.example.com"
+  dbPassword: "changeme-prod"
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 512Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi
+
+ingress:
+  host: "order-service.example.com"
+
+hpa:
+  minReplicas: 3
+  maxReplicas: 20
+
+pdb:
+  minAvailable: 2
