@@ -59,19 +59,20 @@ browser ──▶ order-frontend pod (nginx) ──proxy_pass /api──▶ orde
 - The application reads configuration exclusively through environment variables, so the
   same image runs unchanged in DEV/INT/PROD.
 
-## Environments (Kustomize overlays)
+## Environments (Helm values)
 
-`deploy/base` holds the canonical resources; each overlay only carries the deltas.
+Each chart has a `values.yaml` (DEV defaults) plus per-environment files
+(`values-int.yaml`, `values-prod.yaml`) that ArgoCD layers on top via `helm.valueFiles`.
 
 | Dimension | Mechanism |
 |-----------|-----------|
-| Namespace | `namespace:` in overlay `kustomization.yaml` + `namespace.yaml` |
-| Replicas / resources / imagePullPolicy | strategic-merge patches on the Deployment |
-| Env-specific ConfigMap values | patch on ConfigMap `data` |
-| Kafka bootstrap address | patch on Secret `stringData` |
-| Ingress host | patch on Ingress `rules` |
-| HPA bounds | patch on `HorizontalPodAutoscaler` |
-| Image registry/tag (prod) | Kustomize `images:` transformer |
+| Namespace | ArgoCD `destination.namespace` + `CreateNamespace` (or `helm install -n <ns>`) |
+| Replicas / resources / imagePullPolicy | `values*.yaml` (`replicaCount`, `resources`, `image.*`) |
+| Env-specific ConfigMap values | `config.*` in `values*.yaml` |
+| Kafka bootstrap / DB address | `secret.*` in `values*.yaml` |
+| Ingress host | `ingress.host` in `values*.yaml` |
+| HPA bounds | `hpa.*` in `values*.yaml` |
+| Image registry/tag | `image.repository` + `image.tag` (bumped by CI) |
 
 ## Kafka
 
@@ -98,11 +99,12 @@ browser ──▶ order-frontend pod (nginx) ──proxy_pass /api──▶ orde
 
 - **App-of-apps**: a single bootstrap `Application` (`argocd/bootstrap/app-of-apps.yaml`)
   watches `argocd/apps/` and instantiates all child Applications.
-- **Per-environment Applications**: one `Application` per overlay
-  (`deploy/overlays/{dev,int,prod}`) and per Kafka overlay (`infra/kafka/overlays/{dev,int}`).
+- **Per-environment Applications**: one `Application` per chart + environment, pointing at
+  `charts/<component>` with `helm.valueFiles` for the target env (`values.yaml`,
+  `values-int.yaml`, or `values-prod.yaml`).
 - **Sync policy**: `automated.prune` + `selfHeal` so the cluster always converges to Git.
-- **Namespace creation**: `syncOptions: CreateNamespace=true` (namespaces are also declared
-  as resources in the app overlays).
+- **Namespace creation**: `syncOptions: CreateNamespace=true` (the namespace is set via
+  `destination.namespace`; the charts themselves are namespace-agnostic).
 
 ## Security posture
 
