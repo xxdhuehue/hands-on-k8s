@@ -1,21 +1,21 @@
 # PROD overrides (layered on top of values.yaml via: -f values.yaml -f values-prod.yaml)
 
-replicaCount: 3
+replicaCount: 1
 
 image:
   repository: ghcr.io/xxdhuehue/order-service
-  tag: "1.0.0"
+  tag: "e3e00cdef2eae345745511cf82cf601afa0634f1"
   pullPolicy: Always
 
 config:
   APP_MESSAGE: "Hello from order-service (PROD)"
 
 secret:
-  # PROD points at managed Kafka (Confluent Cloud / MSK) and managed PostgreSQL
-  # (RDS / Cloud SQL), never the in-cluster instances.
-  kafkaBootstrapServers: "bootstrap.prod-kafka.example.com:9092"
-  dbHost: "postgres.prod.example.com"
-  dbPassword: "changeme-prod"
+  # For the LOCAL demo, PROD is self-contained (in-cluster Kafka + Postgres).
+  # In a real deployment, swap these for managed Kafka (MSK/Confluent) + RDS.
+  kafkaBootstrapServers: "kafka.prod.svc.cluster.local:9092"
+  dbHost: "postgres.prod.svc.cluster.local"
+  dbPassword: "orders-dev-password"
 
 resources:
   requests:
@@ -26,11 +26,11 @@ resources:
     memory: 1Gi
 
 ingress:
-  host: "order-service.example.com"
+  host: "order-service.prod.local"
 
 hpa:
-  minReplicas: 3
-  maxReplicas: 20
+  minReplicas: 1
+  maxReplicas: 5
 
 pdb:
-  minAvailable: 2
+  minAvailable: 1
