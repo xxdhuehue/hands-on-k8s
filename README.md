@@ -5,6 +5,9 @@ A near-production Kubernetes setup on **Colima**, featuring a Spring Boot micros
 (`order-frontend`), managed with **ArgoCD (GitOps)** across three independent
 environments: **DEV / INT / PROD**.
 
+> **Just want to run it?** Follow [docs/RUNBOOK.md](docs/RUNBOOK.md) — the step-by-step
+> zero-to-running guide.
+>
 > For a deeper design discussion, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 > The original "basic infra" demo was preserved under [`examples/00-basic/`](examples/00-basic/).
 
