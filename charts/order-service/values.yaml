@@ -5,7 +5,7 @@ replicaCount: 1
 
 image:
   repository: ghcr.io/xxdhuehue/order-service
-  tag: "e3e00cdef2eae345745511cf82cf601afa0634f1"
+  tag: "0828d79687667f28780e6f059553dab23d1b800c"
   pullPolicy: Always
 
 service:
