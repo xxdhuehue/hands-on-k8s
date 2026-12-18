@@ -5,10 +5,6 @@ on:
     branches:
       - main
 
-permissions:
-  contents: write     # to commit the image-tag bump back to main
-  packages: write     # to push images to GHCR
-
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -18,9 +14,22 @@ env:
   IMAGE_OWNER: ${{ github.repository_owner }}
 
 jobs:
-  build-and-bump:
+  # ---- Job 1: build & push both images (runs as two parallel matrix legs) ----
+  build:
+    name: build ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write     # to push images to GHCR
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: order-service
+            context: app
+          - name: order-frontend
+            context: frontend
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -38,31 +47,31 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build & push order-service
+      - name: Build & push
         uses: docker/build-push-action@v6
         with:
-          context: app
+          context: ${{ matrix.context }}
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/order-service:${{ github.sha }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/order-service:latest
+            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/${{ matrix.name }}:${{ github.sha }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/${{ matrix.name }}:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Build & push order-frontend
-        uses: docker/build-push-action@v6
-        with:
-          context: frontend
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/order-frontend:${{ github.sha }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/order-frontend:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+  # ---- Job 2: bump the DEV image tags (only after both builds succeed) ----
+  bump:
+    name: bump DEV image tags
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write    # to commit the image-tag bump back to main
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Bump DEV Helm values image tags
+      - name: Bump DEV Helm values
         run: bash scripts/bump-image-tags.sh dev "${{ github.sha }}"
 
       - name: Commit & push tag bump

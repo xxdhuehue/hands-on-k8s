@@ -2,9 +2,10 @@
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /workspace
 COPY pom.xml .
-RUN mvn -B -q dependency:go-offline
 COPY src ./src
-RUN mvn -B -q clean package -DskipTests
+# Single build step (no dependency:go-offline — that goal is flaky and can fail
+# spuriously in CI). -ntp keeps logs readable without hiding errors like -q does.
+RUN mvn -B -ntp clean package -DskipTests
 
 # ---- Runtime stage ----
 FROM eclipse-temurin:21-jre-alpine
