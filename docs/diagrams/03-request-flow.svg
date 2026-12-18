@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e11d48"/></marker>
+  </defs>
+  <rect width="1600" height="900" fill="#f8fafc"/>
+
+  <text x="800" y="52" text-anchor="middle" font-size="27" font-weight="bold" fill="#0f172a">What happens when you click “Create order”?</text>
+  <text x="800" y="80" text-anchor="middle" font-size="15" fill="#64748b">A request’s journey, in four steps</text>
+
+  <!-- You -->
+  <rect x="70" y="180" width="220" height="140" rx="14" fill="#dbeafe" stroke="#2563eb" stroke-width="2.5"/>
+  <text x="180" y="240" text-anchor="middle" font-size="19" font-weight="bold" fill="#1e3a8a">1 · You</text>
+  <text x="180" y="266" text-anchor="middle" font-size="13" fill="#1e40af">browser</text>
+  <text x="180" y="298" text-anchor="middle" font-size="12" fill="#2563eb">click “create order”</text>
+
+  <!-- frontend -->
+  <rect x="380" y="180" width="280" height="140" rx="14" fill="#e0e7ff" stroke="#4f46e5" stroke-width="2.5"/>
+  <text x="520" y="235" text-anchor="middle" font-size="19" font-weight="bold" fill="#3730a3">2 · Frontend</text>
+  <text x="520" y="258" text-anchor="middle" font-size="13" fill="#4338ca">React + nginx</text>
+  <text x="520" y="298" text-anchor="middle" font-size="12" fill="#4f46e5">shows the page &amp; form</text>
+
+  <!-- backend -->
+  <rect x="750" y="180" width="280" height="140" rx="14" fill="#d1fae5" stroke="#059669" stroke-width="2.5"/>
+  <text x="890" y="235" text-anchor="middle" font-size="19" font-weight="bold" fill="#065f46">3 · Backend</text>
+  <text x="890" y="258" text-anchor="middle" font-size="13" fill="#047857">Java · Spring Boot</text>
+  <text x="890" y="298" text-anchor="middle" font-size="12" fill="#059669">validates &amp; processes</text>
+
+  <!-- postgres -->
+  <rect x="1140" y="120" width="390" height="120" rx="14" fill="#fef3c7" stroke="#d97706" stroke-width="2.5"/>
+  <text x="1335" y="168" text-anchor="middle" font-size="19" font-weight="bold" fill="#92400e">4a · PostgreSQL</text>
+  <text x="1335" y="192" text-anchor="middle" font-size="13" fill="#b45309">saves the order</text>
+  <text x="1335" y="214" text-anchor="middle" font-size="12" fill="#d97706">(so it isn’t lost)</text>
+
+  <!-- kafka -->
+  <rect x="1140" y="300" width="390" height="120" rx="14" fill="#fce7f3" stroke="#db2777" stroke-width="2.5"/>
+  <text x="1335" y="348" text-anchor="middle" font-size="19" font-weight="bold" fill="#9d174d">4b · Kafka</text>
+  <text x="1335" y="372" text-anchor="middle" font-size="13" fill="#be185d">publishes an event</text>
+  <text x="1335" y="394" text-anchor="middle" font-size="12" fill="#db2777">(“an order was created”)</text>
+
+  <!-- arrows -->
+  <line x1="290" y1="250" x2="376" y2="250" stroke="#e11d48" stroke-width="3" marker-end="url(#ar)"/>
+  <line x1="660" y1="250" x2="746" y2="250" stroke="#e11d48" stroke-width="3" marker-end="url(#ar)"/>
+  <text x="673" y="240" text-anchor="middle" font-size="12" fill="#be123c">/api</text>
+  <path d="M1030 235 C 1080 210 1100 185 1136 178" fill="none" stroke="#e11d48" stroke-width="3" marker-end="url(#ar)"/>
+  <path d="M1030 265 C 1080 300 1100 355 1136 362" fill="none" stroke="#e11d48" stroke-width="3" marker-end="url(#ar)"/>
+
+  <!-- key idea band -->
+  <rect x="140" y="500" width="1320" height="230" rx="16" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+  <text x="800" y="546" text-anchor="middle" font-size="19" font-weight="bold" fill="#0f172a">Why this never breaks when things restart</text>
+  <text x="800" y="586" text-anchor="middle" font-size="15" fill="#334155">Apps call each other by a stable <tspan font-weight="bold" fill="#7c3aed">name</tspan> (e.g. “order-service”), not by a machine address.</text>
+  <text x="800" y="614" text-anchor="middle" font-size="15" fill="#334155">That name always points at the current, healthy copy — so a restart is invisible to you.</text>
+  <rect x="330" y="646" width="940" height="58" rx="10" fill="#ede9fe"/>
+  <text x="800" y="682" text-anchor="middle" font-size="15" fill="#5b21b6">name  →  Service (stable)  →  picks one of the running Pods</text>
+</svg>

@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e11d48"/></marker>
+  </defs>
+  <rect width="1600" height="1000" fill="#f8fafc"/>
+
+  <text x="800" y="54" text-anchor="middle" font-size="28" font-weight="bold" fill="#0f172a">The whole picture</text>
+  <text x="800" y="82" text-anchor="middle" font-size="16" fill="#64748b">A React UI + a Java backend + Kafka + PostgreSQL — all running on Kubernetes</text>
+
+  <!-- cluster -->
+  <rect x="50" y="112" width="1500" height="760" rx="18" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="9 6"/>
+  <text x="72" y="140" font-size="14" font-weight="bold" fill="#64748b">Kubernetes cluster (Colima k3s)</text>
+
+  <!-- user -->
+  <rect x="110" y="300" width="210" height="110" rx="14" fill="#dbeafe" stroke="#2563eb" stroke-width="2.5"/>
+  <text x="215" y="345" text-anchor="middle" font-size="20" font-weight="bold" fill="#1e3a8a">You</text>
+  <text x="215" y="368" text-anchor="middle" font-size="13" fill="#1e40af">(browser)</text>
+  <text x="215" y="390" text-anchor="middle" font-size="12" fill="#2563eb">click “create order”</text>
+
+  <!-- arrow user -> frontend -->
+  <line x1="320" y1="355" x2="430" y2="355" stroke="#e11d48" stroke-width="3" marker-end="url(#ar)"/>
+
+  <!-- frontend -->
+  <rect x="430" y="285" width="270" height="140" rx="14" fill="#e0e7ff" stroke="#4f46e5" stroke-width="2.5"/>
+  <text x="565" y="330" text-anchor="middle" font-size="19" font-weight="bold" fill="#3730a3">order-frontend</text>
+  <text x="565" y="352" text-anchor="middle" font-size="14" fill="#4338ca">React + nginx</text>
+  <text x="565" y="398" text-anchor="middle" font-size="12" fill="#4f46e5">the UI you see</text>
+
+  <!-- arrow frontend -> backend -->
+  <line x1="700" y1="355" x2="810" y2="355" stroke="#e11d48" stroke-width="3" marker-end="url(#ar)"/>
+  <text x="755" y="342" text-anchor="middle" font-size="12" fill="#be123c">/api</text>
+
+  <!-- backend -->
+  <rect x="810" y="285" width="270" height="140" rx="14" fill="#d1fae5" stroke="#059669" stroke-width="2.5"/>
+  <text x="945" y="330" text-anchor="middle" font-size="19" font-weight="bold" fill="#065f46">order-service</text>
+  <text x="945" y="352" text-anchor="middle" font-size="14" fill="#047857">Java · Spring Boot</text>
+  <text x="945" y="398" text-anchor="middle" font-size="12" fill="#059669">business logic</text>
+
+  <!-- arrows backend -> postgres / kafka -->
+  <path d="M900 425 C 860 500 780 520 720 560" fill="none" stroke="#e11d48" stroke-width="3" marker-end="url(#ar)"/>
+  <path d="M990 425 C 1030 500 1110 520 1170 560" fill="none" stroke="#e11d48" stroke-width="3" marker-end="url(#ar)"/>
+
+  <!-- postgres -->
+  <rect x="560" y="560" width="320" height="130" rx="14" fill="#fef3c7" stroke="#d97706" stroke-width="2.5"/>
+  <text x="720" y="610" text-anchor="middle" font-size="20" font-weight="bold" fill="#92400e">PostgreSQL</text>
+  <text x="720" y="636" text-anchor="middle" font-size="13" fill="#b45309">the database</text>
+  <text x="720" y="658" text-anchor="middle" font-size="12" fill="#d97706">remembers every order</text>
+
+  <!-- kafka -->
+  <rect x="1010" y="560" width="320" height="130" rx="14" fill="#fce7f3" stroke="#db2777" stroke-width="2.5"/>
+  <text x="1170" y="610" text-anchor="middle" font-size="20" font-weight="bold" fill="#9d174d">Kafka</text>
+  <text x="1170" y="636" text-anchor="middle" font-size="13" fill="#be185d">message bus</text>
+  <text x="1170" y="658" text-anchor="middle" font-size="12" fill="#db2777">carries events</text>
+
+  <!-- legend -->
+  <rect x="610" y="800" width="16" height="16" rx="4" fill="#e0e7ff" stroke="#4f46e5"/><text x="634" y="813" font-size="13" fill="#334155">app</text>
+  <rect x="690" y="800" width="16" height="16" rx="4" fill="#d1fae5" stroke="#059669"/><text x="714" y="813" font-size="13" fill="#334155">backend</text>
+  <rect x="790" y="800" width="16" height="16" rx="4" fill="#fef3c7" stroke="#d97706"/><text x="814" y="813" font-size="13" fill="#334155">data</text>
+  <rect x="870" y="800" width="16" height="16" rx="4" fill="#fce7f3" stroke="#db2777"/><text x="894" y="813" font-size="13" fill="#334155">events</text>
+
+  <text x="800" y="940" text-anchor="middle" font-size="15" fill="#64748b">One click → the order is saved in PostgreSQL and an event is published to Kafka.</text>
+</svg>

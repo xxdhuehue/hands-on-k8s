@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" font-family="Helvetica, Arial, sans-serif">
+  <rect width="1600" height="900" fill="#f8fafc"/>
+
+  <text x="800" y="52" text-anchor="middle" font-size="28" font-weight="bold" fill="#0f172a">Kubernetes — the key ideas</text>
+  <text x="800" y="80" text-anchor="middle" font-size="15" fill="#64748b">Eight words that explain 90% of what you need to know</text>
+
+  <!-- row 1 -->
+  <!-- 1 Cluster -->
+  <rect x="80" y="130" width="340" height="180" rx="14" fill="#e2e8f0" stroke="#475569" stroke-width="2.5"/>
+  <text x="250" y="176" text-anchor="middle" font-size="21" font-weight="bold" fill="#1e293b">Cluster</text>
+  <text x="250" y="224" text-anchor="middle" font-size="14" fill="#334155">A pool of machines (nodes)</text>
+  <text x="250" y="246" text-anchor="middle" font-size="14" fill="#334155">that run your containers.</text>
+
+  <!-- 2 Pod -->
+  <rect x="460" y="130" width="340" height="180" rx="14" fill="#d1fae5" stroke="#059669" stroke-width="2.5"/>
+  <text x="630" y="176" text-anchor="middle" font-size="21" font-weight="bold" fill="#065f46">Pod</text>
+  <text x="630" y="224" text-anchor="middle" font-size="14" fill="#047857">Smallest unit — one or more</text>
+  <text x="630" y="246" text-anchor="middle" font-size="14" fill="#047857">containers sharing network + disk.</text>
+
+  <!-- 3 Deployment -->
+  <rect x="840" y="130" width="340" height="180" rx="14" fill="#ccfbf1" stroke="#0d9488" stroke-width="2.5"/>
+  <text x="1010" y="176" text-anchor="middle" font-size="21" font-weight="bold" fill="#115e59">Deployment</text>
+  <text x="1010" y="224" text-anchor="middle" font-size="14" fill="#0f766e">Keeps N copies running and</text>
+  <text x="1010" y="246" text-anchor="middle" font-size="14" fill="#0f766e">rolls out updates safely.</text>
+
+  <!-- 4 Service -->
+  <rect x="1220" y="130" width="340" height="180" rx="14" fill="#ede9fe" stroke="#7c3aed" stroke-width="2.5"/>
+  <text x="1390" y="176" text-anchor="middle" font-size="21" font-weight="bold" fill="#5b21b6">Service</text>
+  <text x="1390" y="224" text-anchor="middle" font-size="14" fill="#6d28d9">A stable address + load balancer</text>
+  <text x="1390" y="246" text-anchor="middle" font-size="14" fill="#6d28d9">in front of the pods.</text>
+
+  <!-- row 2 -->
+  <!-- 5 Namespace -->
+  <rect x="80" y="360" width="340" height="180" rx="14" fill="#fef3c7" stroke="#d97706" stroke-width="2.5"/>
+  <text x="250" y="406" text-anchor="middle" font-size="21" font-weight="bold" fill="#92400e">Namespace</text>
+  <text x="250" y="454" text-anchor="middle" font-size="14" fill="#b45309">A partition that isolates</text>
+  <text x="250" y="476" text-anchor="middle" font-size="14" fill="#b45309">dev / int / prod.</text>
+
+  <!-- 6 ConfigMap + Secret -->
+  <rect x="460" y="360" width="340" height="180" rx="14" fill="#e0f2fe" stroke="#0284c7" stroke-width="2.5"/>
+  <text x="630" y="406" text-anchor="middle" font-size="21" font-weight="bold" fill="#075985">ConfigMap + Secret</text>
+  <text x="630" y="454" text-anchor="middle" font-size="14" fill="#0369a1">Configuration and passwords</text>
+  <text x="630" y="476" text-anchor="middle" font-size="14" fill="#0369a1">injected into your pods.</text>
+
+  <!-- 7 Ingress -->
+  <rect x="840" y="360" width="340" height="180" rx="14" fill="#e0e7ff" stroke="#4f46e5" stroke-width="2.5"/>
+  <text x="1010" y="406" text-anchor="middle" font-size="21" font-weight="bold" fill="#3730a3">Ingress</text>
+  <text x="1010" y="454" text-anchor="middle" font-size="14" fill="#4338ca">The front door — routes HTTP</text>
+  <text x="1010" y="476" text-anchor="middle" font-size="14" fill="#4338ca">by host name / URL path.</text>
+
+  <!-- 8 PersistentVolume -->
+  <rect x="1220" y="360" width="340" height="180" rx="14" fill="#ffe4e6" stroke="#e11d48" stroke-width="2.5"/>
+  <text x="1390" y="406" text-anchor="middle" font-size="21" font-weight="bold" fill="#9f1239">PersistentVolume</text>
+  <text x="1390" y="454" text-anchor="middle" font-size="14" fill="#be123c">Storage that survives</text>
+  <text x="1390" y="476" text-anchor="middle" font-size="14" fill="#be123c">pod restarts.</text>
+
+  <!-- analogy footer -->
+  <rect x="380" y="600" width="840" height="150" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+  <text x="800" y="642" text-anchor="middle" font-size="17" font-weight="bold" fill="#0f172a">The mental model</text>
+  <text x="800" y="676" text-anchor="middle" font-size="14" fill="#334155">Deployment = the blueprint (“I want 3 copies”)</text>
+  <text x="800" y="700" text-anchor="middle" font-size="14" fill="#334155">Pod = one running copy · Service = its phone number (never changes)</text>
+  <text x="800" y="724" text-anchor="middle" font-size="14" fill="#334155">Namespace = separate rooms · Ingress = the reception desk</text>
+</svg>
